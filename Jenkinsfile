@@ -2,19 +2,41 @@ pipeline {
     agent any
 
     environment {
+        IMAGE_NAME         = 'demo_ci_site'
+        IMAGE_TAGING       = "${env.BUILD_NUMBER}"
+        DOCKERHENU_CREDS    = credentials('DOCKERHUB_CREDENTIALS')
         TELEGRAM_BOT_TOKEN = credentials('TELEGRAM_TOKEN')
-        TELEGRAM_CHAT_ID = credentials('CHAT_ID')
+        TELEGRAM_CHAT_ID   = credentials('CHAT_ID')
     }
 
     stages {
-        stage("Build") {
+        stage('Build Docker Image') {
             steps {
-                sh "docker build --no-cache -t demo_ci_site:${env.BUILD_NUMBER} ."
+                sh """
+                    docker build --no-cache -t \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING} .
+                    docker tag \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING} \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:latest
+                """
             }
         }
-        stage("Deploy") {
+
+        stage('Push to Docker Hub') {
             steps {
-                sh "docker stop demo_ci_site || true && docker rm demo_ci_site || true && docker run -d --name demo_ci_site --restart=always -p 8088:80 demo_ci_site:${env.BUILD_NUMBER}"
+                sh """
+                    echo "\$DOCKERHENU_CREDS_PSW" | docker login -u "\$EDOCKERHENU_CREDS_USR" --password-stdin
+                    docker push \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING}
+                    docker push \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:latest
+                    docker logout
+                """
+            }
+        }
+
+        stage('Deploy Website') {
+            steps {
+                sh """
+                    docker stop demo_ci_container || true
+                    docker rm demo_ci_container || true
+                    docker run -d --name demo_ci_container --restart=always -p 8088:80 \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING}
+                """
             }
         }
     }
@@ -22,15 +44,15 @@ pipeline {
     post {
         always {
             script {
-                def tgUrl = "https://api.telegram." + "org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
-                def message = currentBuild.result == 'SUCCESS' ?
-                    "✅ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
+                def message = currentBuild.currentResult == 'SUCCESS' ?
+                    "❥ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
                     "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
 
                 sh """
-                    curl -s -X POST "${tgUrl}" \
-                        -d chat_id=${TELEGRAM_CHAT_ID} \
-                        -d text='${message}'
+                    URL_BASE="https://api.telegram"
+                    curl -s -X POST "${URL_BASE}.org/bot\${TELEGRAM_BOT_TOKEN}/sendMessage" \
+                        -d chat_id="\${TELEGRAM_CHAT_ID}" \
+                        -d text="${message}"
                 """
             }
         }
