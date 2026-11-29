@@ -48,12 +48,9 @@ pipeline {
                     "❥ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
                     "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
 
-                sh """
-                    URL_BASE="https://api.telegram"
-                    curl -s -X POST "${URL_BASE}.org/bot\${TELEGRAM_BOT_TOKEN}/sendMessage" \
-                        -d chat_id="\${TELEGRAM_CHAT_ID}" \
-                        -d text="${message}"
-                """
+                withEnv(["MSG=${message}", "API_HOST=api.telegram.org"]) {
+                    sh 'curl -s -X POST "https://${API_HOST}/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -d chat_id="${TELEGRAM_CHAT_ID}" -d text="${MSG}"'
+                }
             }
         }
     }
