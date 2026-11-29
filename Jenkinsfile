@@ -43,13 +43,15 @@ pipeline {
 
     post {
         always {
-            script {
-                def message = currentBuild.currentResult == 'SUCCESS' ?
-                    "❥ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
-                    "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
+            node('') {
+                script {
+                    def message = currentBuild.currentResult == 'SUCCESS' ?
+                        "✅ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
+                        "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
 
-                withEnv(["MSG=${message}", "API_HOST=api.telegram.org"]) {
-                    sh 'curl -s -X POST "https://${API_HOST}/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -d chat_id="${TELEGRAM_CHAT_ID}" -d text="${MSG}"'
+                    withEnv(["MSG=${message}", "API_HOST=api.telegram.org"]) {
+                        sh 'curl -s -X POST "https://${API_HOST}/bot${TELEGRAM_BOT_TOKEN}/sendMessage" -d chat_id="${TELEGRAM_CHAT_ID}" -d text="${MSG}"'
+                    }
                 }
             }
         }
