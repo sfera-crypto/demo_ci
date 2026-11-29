@@ -3,8 +3,8 @@ pipeline {
 
     environment {
         IMAGE_NAME         = 'demo_ci_site'
-        IMAGE_TAGING       = "${env.BUILD_NUMBER}"
-        DOCKERHUX_CREDS    = credentials('DOCKERHUB_CREDENTIALS')
+        IMAGE_TAG          = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CREDS    = credentials('DOCKERHUB_CREDENTIALS')
         TELEGRAM_BOT_TOKEN = credentials('TELEGRAM_TOKEN')
         TELEGRAM_CHAT_ID   = credentials('CHAT_ID')
     }
@@ -12,32 +12,31 @@ pipeline {
     stages {
         stage('Build Docker Image') {
             steps {
-                sh """
-                    docker build --no-cache -t \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING} .
-                    docker tag \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING} \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest
-                """
+                sh '''
+                    docker build --no-cache -t "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}" .
+                    docker tag "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}" "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest"
+                '''
             }
         }
 
         stage('Push to Docker Hub') {
             steps {
-                sh """
-                    echo "\$DOCKERHUX_CREDS_PSW" | docker login -u "\$DOCKERHUX_CREDS_USR" --password-stdin
-                    docker push \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING}
-                    docker push \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest
+                sh '''
+                    echo "${DOCKERHUB_CREDS_PSW}" | docker login -u "${DOCKERHUB_CREDS_USR}" --password-stdin
+                    docker push "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}"
+                    docker push "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest"
                     docker logout
-                """
+                '''
             }
         }
 
         stage('Deploy Website') {
             steps {
-                sh """
+                sh '''
                     docker stop demo_ci_container || true
                     docker rm demo_ci_container || true
-                    docker rm demo_ci_container || true
-                    docker run -d --name demo_ci_container --restart=always -p 8088:80 \${DOCKERHENU_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAGING}
-                """
+                    docker run -d --name demo_ci_container --restart=always -p 8088:80 "${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}"
+                '''
             }
         }
     }
